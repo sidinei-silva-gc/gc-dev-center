@@ -118,7 +118,7 @@ func TestCatalogStatusResolvesBundlesFromDependencies(t *testing.T) {
 	projects := []Project{
 		{ID: "alpha", Group: GroupServices, Releases: []string{"alpha-api"}},
 		{ID: "beta", Group: GroupServices, Releases: []string{"beta-api"}},
-		{ID: "v1", Group: GroupStacks, Dependencies: []string{"alpha", "beta"}},
+		{ID: "stacks/v1", Group: GroupStacks, Dependencies: []string{"alpha", "beta"}},
 	}
 	rs := releases("alpha-api", "deployed", "beta-api", "deployed")
 
@@ -127,8 +127,8 @@ func TestCatalogStatusResolvesBundlesFromDependencies(t *testing.T) {
 	if got["alpha"] != StatusRunning {
 		t.Errorf("alpha: esperava %q, recebeu %q", StatusRunning, got["alpha"])
 	}
-	if got["v1"] != StatusRunning {
-		t.Errorf("bundle deveria agregar as dependências: recebeu %q", got["v1"])
+	if got["stacks/v1"] != StatusRunning {
+		t.Errorf("bundle deveria agregar as dependências: recebeu %q", got["stacks/v1"])
 	}
 }
 
@@ -136,21 +136,21 @@ func TestCatalogStatusBundleIsPartialWhenOneDependencyIsDown(t *testing.T) {
 	projects := []Project{
 		{ID: "alpha", Group: GroupServices, Releases: []string{"alpha-api"}},
 		{ID: "beta", Group: GroupServices, Releases: []string{"beta-api"}},
-		{ID: "v1", Group: GroupStacks, Dependencies: []string{"alpha", "beta"}},
+		{ID: "stacks/v1", Group: GroupStacks, Dependencies: []string{"alpha", "beta"}},
 	}
 	rs := releases("alpha-api", "deployed")
 
-	if got := CatalogStatus(projects, rs)["v1"]; got != StatusPartial {
+	if got := CatalogStatus(projects, rs)["stacks/v1"]; got != StatusPartial {
 		t.Errorf("esperava %q, recebeu %q", StatusPartial, got)
 	}
 }
 
 func TestCatalogStatusIgnoresUnknownDependency(t *testing.T) {
 	projects := []Project{
-		{ID: "v1", Group: GroupStacks, Dependencies: []string{"nao-existe"}},
+		{ID: "stacks/v1", Group: GroupStacks, Dependencies: []string{"nao-existe"}},
 	}
 
-	if got := CatalogStatus(projects, nil)["v1"]; got != StatusUnknown {
+	if got := CatalogStatus(projects, nil)["stacks/v1"]; got != StatusUnknown {
 		t.Errorf("dependência fora do catálogo: esperava %q, recebeu %q", StatusUnknown, got)
 	}
 }
@@ -161,7 +161,7 @@ func TestListReleasesReturnsEmptyWhenClusterDown(t *testing.T) {
 		ShellLookup: func(string) (string, error) { return "", errors.New("sem helm") },
 	}
 
-	got, err := ListReleases(context.Background(), r)
+	got, err := ListReleases(context.Background(), r, t.TempDir())
 	if err != nil {
 		t.Fatalf("cluster fora do ar não é erro de aplicação: %v", err)
 	}

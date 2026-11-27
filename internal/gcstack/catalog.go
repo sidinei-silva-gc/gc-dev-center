@@ -151,8 +151,10 @@ func scanBundles(dir string) ([]Project, error) {
 			continue
 		}
 		name := strings.TrimSuffix(entry.Name(), ".stack")
+		// O `gc` resolve projetos por diretório; os bundles só são alcançáveis
+		// como subprojetos da pasta stacks. Os guias invocam `stacks/<nome>`.
 		p := Project{
-			ID:           name,
+			ID:           "stacks/" + name,
 			Name:         name,
 			Group:        GroupStacks,
 			Path:         dir,
@@ -200,4 +202,26 @@ func applyStackFile(p *Project, stackPath string) {
 func hasContent(dir string) bool {
 	entries, err := os.ReadDir(dir)
 	return err == nil && len(entries) > 0
+}
+
+// UpArgs monta o comando que sobe o projeto. O `gc` resolve as dependências
+// sozinho, inclusive as de um bundle.
+func UpArgs(p Project) []string {
+	return []string{"project", "up", p.ID}
+}
+
+// DownArgs monta o comando que desce o projeto.
+//
+// Um bundle precisa ser expandido nas suas dependências: `gc project down` não
+// percorre dependências — ao contrário do up — e o `down` de um bundle é
+// `echo ok`. Mandar o bundle derrubaria nada e ainda sairia com sucesso, que é
+// pior do que falhar.
+func DownArgs(p Project) []string {
+	if p.Group != GroupStacks {
+		return []string{"project", "down", p.ID}
+	}
+	if len(p.Dependencies) == 0 {
+		return nil
+	}
+	return append([]string{"project", "down"}, p.Dependencies...)
 }

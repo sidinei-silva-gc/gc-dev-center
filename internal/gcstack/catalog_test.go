@@ -77,7 +77,7 @@ func TestCatalogGroupsByOrigin(t *testing.T) {
 	for id, want := range map[string]Group{
 		"alpha": GroupServices,
 		"mysql": GroupPlatform,
-		"v1":    GroupStacks,
+		"stacks/v1": GroupStacks,
 	} {
 		p, ok := got[id]
 		if !ok {
@@ -154,7 +154,7 @@ func TestCatalogNestsSubprojects(t *testing.T) {
 func TestCatalogReadsBundleDependencies(t *testing.T) {
 	got := catalogByID(t, buildStackRoot(t))
 
-	v1 := got["v1"]
+	v1 := got["stacks/v1"]
 	want := []string{"alpha", "mysql"}
 	if !slices.Equal(v1.Dependencies, want) {
 		t.Errorf("Dependencies: esperava %v, recebeu %v", want, v1.Dependencies)
@@ -218,5 +218,68 @@ func TestCatalogIgnoresDeeplyNestedStackFiles(t *testing.T) {
 
 	if _, ok := catalogByID(t, root)["alpha/d"]; ok {
 		t.Error("subprojeto fundo demais não deveria entrar no catálogo")
+	}
+}
+
+func TestCatalogPrefixesBundleIDWithStacks(t *testing.T) {
+	// O `gc` resolve projetos por diretório, e os bundles são arquivos soltos
+	// dentro de platform/projects/stacks. Os guias do gc-stack os invocam como
+	// `gc project up stacks/<nome>`; sem o prefixo o comando falha.
+	got := catalogByID(t, buildStackRoot(t))
+
+	bundle, ok := got["stacks/v1"]
+	if !ok {
+		t.Fatalf("esperava o bundle com ID stacks/v1, recebi %v", keysOf(got))
+	}
+	if bundle.Name != "v1" {
+		t.Errorf("o nome exibido continua sendo v1, recebeu %q", bundle.Name)
+	}
+	if _, bare := got["v1"]; bare {
+		t.Error("o ID sem prefixo não deveria existir")
+	}
+}
+
+func keysOf(m map[string]Project) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	return out
+}
+
+func TestUpArgsUsesTheProjectID(t *testing.T) {
+	p := Project{ID: "stacks/v1", Group: GroupStacks, Dependencies: []string{"alpha", "mysql"}}
+
+	want := []string{"project", "up", "stacks/v1"}
+	if got := UpArgs(p); !slices.Equal(got, want) {
+		t.Errorf("esperava %v, recebeu %v", want, got)
+	}
+}
+
+func TestDownArgsExpandsBundleIntoDependencies(t *testing.T) {
+	// `gc project down` não percorre dependências, e o `down` de um bundle é
+	// `echo ok`: mandar o bundle derrubaria nada e ainda sairia com sucesso.
+	p := Project{ID: "stacks/v1", Group: GroupStacks, Dependencies: []string{"alpha", "mysql"}}
+
+	want := []string{"project", "down", "alpha", "mysql"}
+	if got := DownArgs(p); !slices.Equal(got, want) {
+		t.Errorf("esperava %v, recebeu %v", want, got)
+	}
+}
+
+func TestDownArgsUsesTheProjectIDForNonBundles(t *testing.T) {
+	p := Project{ID: "alpha", Group: GroupServices, Dependencies: []string{"postgres"}}
+
+	want := []string{"project", "down", "alpha"}
+	if got := DownArgs(p); !slices.Equal(got, want) {
+		t.Errorf("dependências não são derrubadas junto: esperava %v, recebeu %v", want, got)
+	}
+}
+
+func TestDownArgsEmptyForBundleWithoutDependencies(t *testing.T) {
+	p := Project{ID: "stacks/vazio", Group: GroupStacks}
+
+	if got := DownArgs(p); got != nil {
+		t.Errorf("sem dependências não há o que descer, recebeu %v", got)
 	}
 }

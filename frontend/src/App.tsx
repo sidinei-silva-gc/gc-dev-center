@@ -95,7 +95,7 @@ export default function App() {
         <main className="min-h-0 flex-1 overflow-y-auto">
           {area === "ambiente" && <Setup config={cfg} checks={checks} busy={busy} run={run} />}
           {area === "diagnostico" && (
-            <Doctor checks={checks} busy={busy} onRecheck={() => void refreshEnvironment()} />
+            <Doctor checks={checks} busy={busy} onRecheck={() => void refreshEnvironment()} run={run} />
           )}
           {area === "cluster" && <Cluster cluster={cluster} busy={busy} run={run} />}
           {area === "projetos" && (

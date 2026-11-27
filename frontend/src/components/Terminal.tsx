@@ -5,6 +5,7 @@ import { EventsOn } from "../../wailsjs/runtime/runtime";
 import { SendInput } from "../../wailsjs/go/main/App";
 import type { Theme } from "../hooks/useTheme";
 
+/** Text é um trecho cru do terminal, não uma linha fechada. */
 type Line = { text: string; done: boolean; exitCode: number };
 
 const palette = {
@@ -15,9 +16,10 @@ const palette = {
 /**
  * Painel de terminal do app.
  *
- * O backend roda os comandos num pseudoterminal, então a saída chega com as
- * sequências ANSI do `gc` intactas — spinner, cores e barras de progresso. O
- * xterm as interpreta como qualquer terminal faria.
+ * O backend roda os comandos num pseudoterminal e transmite pedaços crus, sem
+ * esperar quebra de linha. Isso importa: o sudo escreve "senha:" sem quebra e
+ * trava lendo, e o spinner do `gc` redesenha com \r. Enquadrar em linhas
+ * esconderia os dois até o comando acabar.
  *
  * O que o dev digita aqui volta para o processo. É assim que a senha do sudo
  * chega ao setup sem o app guardá-la em lugar nenhum.
@@ -32,7 +34,6 @@ export function Terminal({ theme }: { theme: Theme }) {
       fontFamily: '"IBM Plex Mono", ui-monospace, monospace',
       fontSize: 12.5,
       lineHeight: 1.45,
-      convertEol: true,
       cursorBlink: false,
       theme: palette[theme],
     });
@@ -51,10 +52,10 @@ export function Terminal({ theme }: { theme: Theme }) {
           line.exitCode === 0
             ? "\u001b[32m✓ concluído\u001b[0m"
             : `\u001b[31m✗ encerrado com código ${line.exitCode}\u001b[0m`;
-        term.writeln(`\r\n${verdict}\r\n`);
+        term.write(`\r\n${verdict}\r\n`);
         return;
       }
-      term.writeln(line.text);
+      term.write(line.text);
     });
 
     const observer = new ResizeObserver(() => {

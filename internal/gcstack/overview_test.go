@@ -43,7 +43,7 @@ func TestProjectsCombinesCatalogAndStatus(t *testing.T) {
 	if got := byID["legacy"].Status; got != StatusUnknown {
 		t.Errorf("legacy não declara release: esperava %q, recebeu %q", StatusUnknown, got)
 	}
-	if got := byID["v1"].Status; got != StatusStopped {
+	if got := byID["stacks/v1"].Status; got != StatusStopped {
 		t.Errorf("bundle com dependências paradas: esperava %q, recebeu %q", StatusStopped, got)
 	}
 	if byID["alpha"].Name != "alpha" {

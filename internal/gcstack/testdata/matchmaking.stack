@@ -1,0 +1,14 @@
+dependencies:
+- localstack
+- postgres
+- redis
+commands:
+    up: .infra/deploy-dev.sh
+    down: |
+      gc deployer uninstall service-matchmaking
+      gc deployer uninstall service-matchmaking-worker
+    check: |
+      gc deployer check service-matchmaking && \
+      gc deployer check service-matchmaking-worker
+localstack:
+  .infra/resources/development/localstack.sh

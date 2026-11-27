@@ -74,7 +74,7 @@ func failingResolver() Resolver {
 }
 
 func TestClusterStatusDownWhenKindListEmpty(t *testing.T) {
-	state, err := ClusterStatus(context.Background(), failingResolver())
+	state, err := ClusterStatus(context.Background(), failingResolver(), t.TempDir())
 	if err != nil {
 		t.Fatalf("cluster fora do ar não é erro: %v", err)
 	}
@@ -89,7 +89,7 @@ func TestClusterStatusDownWhenKindListEmpty(t *testing.T) {
 func TestClusterStatusDownWhenKubectlFails(t *testing.T) {
 	// kind responde que o cluster existe, mas o kubectl não alcança a API:
 	// para quem está desenhando a tela, isso é "não está de pé", não um erro.
-	state, err := ClusterStatus(context.Background(), failingResolver())
+	state, err := ClusterStatus(context.Background(), failingResolver(), t.TempDir())
 	if err != nil {
 		t.Fatalf("esperava erro nil, recebeu %v", err)
 	}

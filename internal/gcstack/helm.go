@@ -3,7 +3,6 @@ package gcstack
 import (
 	"context"
 	"encoding/json"
-	"os/exec"
 )
 
 // Release é um release helm instalado no cluster.
@@ -31,13 +30,8 @@ func ParseHelmList(raw []byte) ([]Release, error) {
 //
 // Cluster fora do ar não é erro de aplicação: é a resposta "nada está rodando".
 // Quem chama está montando uma tela, não diagnosticando o helm.
-func ListReleases(ctx context.Context, r Resolver) ([]Release, error) {
-	helm, err := r.Resolve("helm")
-	if err != nil {
-		return nil, nil
-	}
-
-	out, err := exec.CommandContext(ctx, helm, "list", "-A", "-o", "json").Output()
+func ListReleases(ctx context.Context, r Resolver, stackPath string) ([]Release, error) {
+	out, err := readCommand(ctx, r, stackPath, "helm", "list", "-A", "-o", "json")
 	if err != nil {
 		return nil, nil
 	}

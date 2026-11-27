@@ -39,8 +39,10 @@ func ParseStackFile(path string) (*StackFile, error) {
 // deployerVerbs são as formas de invocar o deployer que carregam nomes de release.
 var deployerVerbs = []string{"gc deployer check", "gc deployer uninstall"}
 
-// shellOperators encerram a lista de argumentos do deployer dentro do comando.
-var shellOperators = []string{"&&", "||", ";", "|", ">", ">>", "<", "#"}
+// segmentSeparators quebram uma string de comando em comandos individuais. Um
+// .stack pode encadear várias chamadas ao deployer — service-matchmaking usa
+// `&&` com quebra de linha — e cada uma declara releases diferentes.
+var segmentSeparators = []string{"&&", "||", ";", "\n", "|"}
 
 // ReleaseNames devolve os releases que o projeto instala.
 //
@@ -61,30 +63,54 @@ func (s *StackFile) ReleaseNames() []string {
 	return nil
 }
 
+// extractDeployerArgs varre todos os comandos encadeados, não só o primeiro.
 func extractDeployerArgs(command string) []string {
-	normalized := strings.Join(strings.Fields(command), " ")
+	var names []string
+	seen := map[string]bool{}
+
+	for _, segment := range splitSegments(command) {
+		for _, name := range argsAfterVerb(segment) {
+			if !seen[name] {
+				seen[name] = true
+				names = append(names, name)
+			}
+		}
+	}
+	return names
+}
+
+// splitSegments quebra a string em comandos individuais.
+func splitSegments(command string) []string {
+	segments := []string{command}
+
+	for _, sep := range segmentSeparators {
+		var next []string
+		for _, segment := range segments {
+			next = append(next, strings.Split(segment, sep)...)
+		}
+		segments = next
+	}
+	return segments
+}
+
+// argsAfterVerb devolve os argumentos de uma única invocação do deployer.
+// A continuação de linha do shell (`\`) sobra depois da quebra e não é um nome.
+func argsAfterVerb(segment string) []string {
+	normalized := strings.Join(strings.Fields(segment), " ")
 
 	for _, verb := range deployerVerbs {
-		_, rest, found := strings.Cut(normalized, verb)
+		rest, found := strings.CutPrefix(normalized, verb)
 		if !found {
 			continue
 		}
-		if names := takeUntilOperator(strings.Fields(rest)); len(names) > 0 {
-			return names
+		var names []string
+		for _, token := range strings.Fields(rest) {
+			if token == "\\" {
+				continue
+			}
+			names = append(names, token)
 		}
+		return names
 	}
 	return nil
-}
-
-func takeUntilOperator(tokens []string) []string {
-	var names []string
-	for _, token := range tokens {
-		for _, op := range shellOperators {
-			if strings.HasPrefix(token, op) {
-				return names
-			}
-		}
-		names = append(names, token)
-	}
-	return names
 }

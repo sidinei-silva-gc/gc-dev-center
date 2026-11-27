@@ -47,7 +47,7 @@ func Projects(ctx context.Context, r Resolver, stackPath string) ([]ProjectView,
 		return nil, err
 	}
 
-	releases, err := ListReleases(ctx, r)
+	releases, err := ListReleases(ctx, r, stackPath)
 	if err != nil {
 		return nil, err
 	}

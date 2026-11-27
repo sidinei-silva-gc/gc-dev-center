@@ -6,9 +6,10 @@ type Props = {
   checks: doctor.Check[];
   busy: boolean;
   onRecheck: () => void;
+  run: (action: () => Promise<unknown>) => Promise<Error | null>;
 };
 
-export function Doctor({ checks, busy, onRecheck }: Props) {
+export function Doctor({ checks, busy, onRecheck, run }: Props) {
   const failing = checks.filter((c) => !c.ok).length;
 
   return (
@@ -24,7 +25,7 @@ export function Doctor({ checks, busy, onRecheck }: Props) {
           <Button onClick={onRecheck} disabled={busy}>
             Verificar de novo
           </Button>
-          <Button onClick={() => void RunDoctorCLI()} disabled={busy}>
+          <Button onClick={() => void run(RunDoctorCLI)} disabled={busy}>
             Rodar gc doctor
           </Button>
         </>

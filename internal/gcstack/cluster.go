@@ -3,7 +3,6 @@ package gcstack
 import (
 	"context"
 	"encoding/json"
-	"os/exec"
 	"strings"
 )
 
@@ -81,14 +80,10 @@ func ParseNodes(raw []byte) ([]Node, error) {
 // Nenhuma falha aqui é erro de aplicação: um cluster parado, um kubectl ausente
 // ou uma API fora do ar são todos a mesma resposta para quem desenha a tela —
 // "não está de pé".
-func ClusterStatus(ctx context.Context, r Resolver) (ClusterState, error) {
+func ClusterStatus(ctx context.Context, r Resolver, stackPath string) (ClusterState, error) {
 	var state ClusterState
 
-	kind, err := r.Resolve("kind")
-	if err != nil {
-		return state, nil
-	}
-	out, err := output(ctx, kind, "get", "clusters")
+	out, err := readCommand(ctx, r, stackPath, "kind", "get", "clusters")
 	if err != nil {
 		return state, nil
 	}
@@ -96,13 +91,9 @@ func ClusterStatus(ctx context.Context, r Resolver) (ClusterState, error) {
 		return state, nil
 	}
 
-	state.RegistryUp = registryRunning(ctx, r)
+	state.RegistryUp = registryRunning(ctx, r, stackPath)
 
-	kubectl, err := r.Resolve("kubectl")
-	if err != nil {
-		return state, nil
-	}
-	raw, err := output(ctx, kubectl, "get", "nodes", "-o", "json")
+	raw, err := readCommand(ctx, r, stackPath, "kubectl", "get", "nodes", "-o", "json")
 	if err != nil {
 		return state, nil
 	}
@@ -113,9 +104,9 @@ func ClusterStatus(ctx context.Context, r Resolver) (ClusterState, error) {
 
 	state.Up = true
 	state.Nodes = nodes
-	state.IngressReady = ingressReady(ctx, kubectl)
+	state.IngressReady = ingressReady(ctx, r, stackPath)
 
-	releases, _ := ListReleases(ctx, r)
+	releases, _ := ListReleases(ctx, r, stackPath)
 	state.TotalReleases = len(releases)
 	for _, rel := range releases {
 		if rel.Status == deployedStatus {
@@ -135,20 +126,16 @@ func containsCluster(names []string) bool {
 }
 
 // registryRunning checa o registry local que o gc-stack sobe junto do cluster.
-func registryRunning(ctx context.Context, r Resolver) bool {
-	docker, err := r.Resolve("docker")
-	if err != nil {
-		return false
-	}
-	out, err := output(ctx, docker, "inspect", "-f", "{{.State.Running}}", RegistryName)
+func registryRunning(ctx context.Context, r Resolver, stackPath string) bool {
+	out, err := readCommand(ctx, r, stackPath, "docker", "inspect", "-f", "{{.State.Running}}", RegistryName)
 	return err == nil && strings.TrimSpace(string(out)) == "true"
 }
 
 // ingressReady pergunta pelo deployment do ingress-nginx. Instalar um Ingress
 // antes do webhook de admissão responder falha, então essa é a diferença entre
 // "cluster de pé" e "cluster utilizável".
-func ingressReady(ctx context.Context, kubectl string) bool {
-	out, err := output(ctx, kubectl,
+func ingressReady(ctx context.Context, r Resolver, stackPath string) bool {
+	out, err := readCommand(ctx, r, stackPath, "kubectl",
 		"get", "deployment", "ingress-nginx-controller",
 		"-n", "ingress-nginx",
 		"-o", "jsonpath={.status.availableReplicas}")
@@ -157,8 +144,4 @@ func ingressReady(ctx context.Context, kubectl string) bool {
 	}
 	value := strings.TrimSpace(string(out))
 	return value != "" && value != "0"
-}
-
-func output(ctx context.Context, name string, args ...string) ([]byte, error) {
-	return exec.CommandContext(ctx, name, args...).Output()
 }

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Button, Panel, Screen } from "../components/Screen";
 import { StatusMark, type Status } from "../components/StatusMark";
-import { RunGC } from "../../wailsjs/go/main/App";
+import { CloneProject, StartProject, StopProject } from "../../wailsjs/go/main/App";
 import type { gcstack } from "../../wailsjs/go/models";
 
 type Project = gcstack.ProjectView;
@@ -61,6 +61,7 @@ export function Projects({ projects, busy, error, run }: Props) {
       }
     >
       <div className="space-y-7">
+        <CloneByName busy={busy} run={run} />
         {order.map((group) => {
           const items = groups[group];
           if (!items?.length) return null;
@@ -99,20 +100,24 @@ function Row({
 }) {
   const nested = Boolean(project.parent);
   const status = project.status as Status;
-  const running = status === "rodando" || status === "parcial";
 
   if (!project.cloned) {
     return (
       <li className="flex items-center gap-3 px-4 py-2.5 opacity-60">
         <StatusMark status="desconhecido" />
         <span className="flex-1 text-sm">{project.name}</span>
-        <span className="text-xs text-faint">não clonado</span>
-        <Button onClick={() => void run(() => RunGC(["project", "init", project.id]))} disabled={busy}>
+        <span className="text-xs text-faint">clone incompleto</span>
+        <Button onClick={() => void run(() => CloneProject(project.name))} disabled={busy}>
           Clonar
         </Button>
       </li>
     );
   }
+
+  // Com o estado desconhecido as duas ações ficam disponíveis: esconder "Descer"
+  // deixaria um projeto que o app subiu só podendo ser derrubado pelo terminal.
+  const canStart = status !== "rodando";
+  const canStop = status !== "parado";
 
   return (
     <li className={`px-4 py-2.5 ${nested ? "pl-10" : ""}`}>
@@ -128,15 +133,16 @@ function Row({
 
         <span className="w-24 text-right text-xs text-muted">{status}</span>
 
-        <div className="flex w-36 justify-end gap-2">
-          {running ? (
-            <Button onClick={() => void run(() => RunGC(["project", "down", project.id]))} disabled={busy}>
+        <div className="flex w-40 justify-end gap-2">
+          {canStop && (
+            <Button onClick={() => void run(() => StopProject(project.id))} disabled={busy}>
               Descer
             </Button>
-          ) : (
+          )}
+          {canStart && (
             <Button
               variant="primary"
-              onClick={() => void run(() => RunGC(["project", "up", project.id]))}
+              onClick={() => void run(() => StartProject(project.id))}
               disabled={busy || project.invalid}
             >
               Subir
@@ -147,6 +153,53 @@ function Row({
 
       <Detail project={project} status={status} />
     </li>
+  );
+}
+
+/**
+ * Clonar um projeto pelo nome.
+ *
+ * O gc-stack não tem catálogo de projetos não clonados — ele enumera os
+ * diretórios que existem. Um projeto que você nunca clonou não está lá para ser
+ * listado, então a única forma é digitar o nome.
+ */
+function CloneByName({
+  busy,
+  run,
+}: {
+  busy: boolean;
+  run: (action: () => Promise<unknown>) => Promise<Error | null>;
+}) {
+  const [name, setName] = useState("");
+
+  const submit = () => {
+    if (!name.trim()) return;
+    void run(() => CloneProject(name)).then(() => setName(""));
+  };
+
+  return (
+    <form
+      className="flex items-center gap-2"
+      onSubmit={(e) => {
+        e.preventDefault();
+        submit();
+      }}
+    >
+      <input
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+        placeholder="nome-do-repositorio"
+        aria-label="Nome do projeto a clonar"
+        className="w-64 rounded-panel border border-line bg-surface px-3 py-1.5 text-sm placeholder:text-faint"
+      />
+      <Button onClick={submit} disabled={busy || !name.trim()}>
+        Clonar projeto
+      </Button>
+      <span className="text-xs text-faint">
+        Projetos ainda não clonados não aparecem na lista; o GC Stack só conhece o que já
+        está em disco.
+      </span>
+    </form>
   );
 }
 

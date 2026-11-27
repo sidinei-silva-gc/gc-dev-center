@@ -164,3 +164,113 @@ func slicesContainsText(lines []string, want string) bool {
 	}
 	return false
 }
+
+func TestRunStreamsOutputBeforeAnyNewlineArrives(t *testing.T) {
+	// O sudo escreve "[sudo] password for X: " sem quebra de linha e trava
+	// lendo. Enquadrar a saída em linhas esconderia o prompt para sempre: o
+	// terminal ficaria em branco e o dev não teria onde digitar.
+	out := make(chan Line, 64)
+	errc := make(chan error, 1)
+	go func() {
+		errc <- testRunner(t).Run(context.Background(), "sh",
+			[]string{"-c", `printf "senha: "; sleep 2; echo ""`}, out)
+	}()
+
+	deadline := time.After(1 * time.Second)
+	for {
+		select {
+		case line := <-out:
+			if !line.Done && strings.Contains(line.Text, "senha: ") {
+				<-errc
+				return // chegou antes do processo terminar, que é o ponto
+			}
+		case <-deadline:
+			t.Fatal("o prompt sem quebra de linha não chegou à interface")
+		}
+	}
+}
+
+func TestRunReturnsEvenWhenAChildHoldsTheTTYOpen(t *testing.T) {
+	// Scripts .stack sobem docker build, helm e git em segundo plano. Qualquer
+	// processo herdado segura o lado escravo do pty, então o EOF não chega
+	// quando o gc sai. Esperar por ele travaria o runner para sempre.
+	done := make(chan error, 1)
+	go func() {
+		out := make(chan Line, 64)
+		go func() {
+			for range out {
+			}
+		}()
+		done <- testRunner(t).Run(context.Background(), "sh",
+			[]string{"-c", "sleep 10 & echo pronto"}, out)
+	}()
+
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("Run falhou: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("Run não retornou: ficou preso esperando EOF de um processo em segundo plano")
+	}
+}
+
+func TestRunIgnoresCancellationOfTheCallerContext(t *testing.T) {
+	// Fechar a janela cancela o contexto do Wails. Matar o gc no meio de um
+	// helm install deixa release órfã — a cicatriz que a spec cita como motivo
+	// para não haver cancelamento nesta fase.
+	ctx, cancel := context.WithCancel(context.Background())
+	out := make(chan Line, 64)
+	errc := make(chan error, 1)
+	go func() {
+		errc <- testRunner(t).Run(ctx, "sh", []string{"-c", "sleep 1; echo terminei"}, out)
+	}()
+
+	cancel()
+
+	var finished bool
+	for line := range out {
+		if !line.Done && strings.Contains(line.Text, "terminei") {
+			finished = true
+		}
+	}
+	if err := <-errc; err != nil {
+		t.Fatalf("Run falhou: %v", err)
+	}
+	if !finished {
+		t.Error("o comando foi interrompido pelo cancelamento do chamador")
+	}
+}
+
+func TestSetStackPathIsRefusedWhileBusy(t *testing.T) {
+	// Trocar o caminho monta um runner novo; o antigo seguiria rodando com o
+	// mutex dele, liberando uma segunda execução em paralelo — e o SendInput
+	// passaria a apontar para o runner errado, perdendo a senha digitada.
+	r := testRunner(t)
+	first := make(chan Line, 64)
+	go func() {
+		_ = r.Run(context.Background(), "sh", []string{"-c", "echo pronto; sleep 2"}, first)
+	}()
+
+	select {
+	case <-first:
+	case <-time.After(5 * time.Second):
+		t.Fatal("o primeiro comando não produziu saída")
+	}
+
+	if err := r.SetStackPath(t.TempDir()); !errors.Is(err, ErrBusy) {
+		t.Errorf("esperava ErrBusy ao trocar o caminho com operação em curso, recebeu %v", err)
+	}
+}
+
+func TestSetStackPathSucceedsWhenIdle(t *testing.T) {
+	r := testRunner(t)
+	dir := t.TempDir()
+
+	if err := r.SetStackPath(dir); err != nil {
+		t.Fatalf("SetStackPath falhou: %v", err)
+	}
+	if r.StackPath() != dir {
+		t.Errorf("esperava %q, recebeu %q", dir, r.StackPath())
+	}
+}

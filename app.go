@@ -46,21 +46,35 @@ func (a *App) startup(ctx context.Context) {
 	}
 	// GC_STACK_PATH é só palpite inicial: um app gráfico aberto pelo lançador
 	// não herda o ambiente do shell, então a config é que vale.
-	a.apply(*cfg)
+	_ = a.apply(*cfg)
 }
 
-// apply refaz resolver e runner para a configuração dada.
-func (a *App) apply(cfg config.Config) {
+// apply monta resolver e runner na primeira vez, e depois só atualiza o caminho.
+//
+// O runner é um só pela vida do app. Criar um novo liberaria o mutex do antigo
+// — deixando duas execuções correrem em paralelo sobre as mesmas dependências —
+// e faria o SendInput apontar para o processo errado, engolindo a senha que o
+// dev acabou de digitar num prompt de sudo ainda na tela.
+func (a *App) apply(cfg config.Config) error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.cfg = cfg
-	configured := map[string]string{}
-	if cfg.GCBinPath != "" {
-		configured["gc"] = cfg.GCBinPath
+	if a.runner == nil {
+		configured := map[string]string{}
+		if cfg.GCBinPath != "" {
+			configured["gc"] = cfg.GCBinPath
+		}
+		a.resolver = gcstack.NewResolver(configured)
+		a.runner = gcstack.NewRunner(a.resolver, cfg.StackPath)
+		a.cfg = cfg
+		return nil
 	}
-	a.resolver = gcstack.NewResolver(configured)
-	a.runner = gcstack.NewRunner(a.resolver, cfg.StackPath)
+
+	if err := a.runner.SetStackPath(cfg.StackPath); err != nil {
+		return err
+	}
+	a.cfg = cfg
+	return nil
 }
 
 func (a *App) snapshot() (config.Config, gcstack.Resolver, *gcstack.Runner) {
@@ -76,15 +90,17 @@ func (a *App) GetConfig() config.Config {
 }
 
 // SetStackPath aponta o app para um gc-stack e persiste a escolha.
+//
+// A troca é aplicada antes de gravar: se houver operação em curso ela é
+// recusada, e gravar uma configuração que o app não está usando mentiria.
 func (a *App) SetStackPath(path string) error {
 	cfg, _, _ := a.snapshot()
 	cfg.StackPath = path
 
-	if err := config.Save(&cfg); err != nil {
+	if err := a.apply(cfg); err != nil {
 		return err
 	}
-	a.apply(cfg)
-	return nil
+	return config.Save(&cfg)
 }
 
 // PickStackFolder abre o seletor de pasta nativo.
@@ -106,7 +122,7 @@ func (a *App) GetClusterState() gcstack.ClusterState {
 	if cfg.StackPath == "" {
 		return gcstack.ClusterState{}
 	}
-	state, _ := gcstack.ClusterStatus(a.ctx, resolver)
+	state, _ := gcstack.ClusterStatus(a.ctx, resolver, cfg.StackPath)
 	return state
 }
 
@@ -117,6 +133,63 @@ func (a *App) ListProjects() ([]gcstack.ProjectView, error) {
 		return nil, errors.New("o caminho do gc-stack não está configurado")
 	}
 	return gcstack.Projects(a.ctx, resolver, cfg.StackPath)
+}
+
+// StartProject sobe um projeto pelo id do catálogo.
+func (a *App) StartProject(id string) error {
+	project, err := a.findProject(id)
+	if err != nil {
+		return err
+	}
+	return a.RunGC(gcstack.UpArgs(project))
+}
+
+// StopProject desce um projeto pelo id do catálogo.
+//
+// Um bundle vira a lista das suas dependências: `gc project down` não percorre
+// dependências e o `down` de um bundle é `echo ok`, então mandar o bundle
+// derrubaria nada e ainda sairia com sucesso.
+func (a *App) StopProject(id string) error {
+	project, err := a.findProject(id)
+	if err != nil {
+		return err
+	}
+	args := gcstack.DownArgs(project)
+	if len(args) == 0 {
+		return errors.New("este conjunto não tem projetos para descer")
+	}
+	return a.RunGC(args)
+}
+
+// CloneProject clona um projeto do GitHub para dentro do gc-stack.
+//
+// Recebe um nome digitado porque o gc-stack não mantém catálogo de projetos não
+// clonados: ele enumera os diretórios que existem, e um projeto que você nunca
+// clonou simplesmente não está lá para ser listado.
+func (a *App) CloneProject(name string) error {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return errors.New("informe o nome do projeto")
+	}
+	return a.RunGC([]string{"project", "init", name})
+}
+
+func (a *App) findProject(id string) (gcstack.Project, error) {
+	cfg, _, _ := a.snapshot()
+	if cfg.StackPath == "" {
+		return gcstack.Project{}, errors.New("o caminho do gc-stack não está configurado")
+	}
+
+	projects, err := gcstack.Catalog(cfg.StackPath)
+	if err != nil {
+		return gcstack.Project{}, err
+	}
+	for _, project := range projects {
+		if project.ID == id {
+			return project, nil
+		}
+	}
+	return gcstack.Project{}, errors.New("projeto não encontrado no catálogo: " + id)
 }
 
 // RunGC executa um comando do gc, transmitindo a saída para a interface.

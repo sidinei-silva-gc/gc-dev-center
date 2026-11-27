@@ -4,6 +4,8 @@ import {gcstack} from '../models';
 import {config} from '../models';
 import {doctor} from '../models';
 
+export function CloneProject(arg1:string):Promise<void>;
+
 export function CloneStack(arg1:string):Promise<void>;
 
 export function GetClusterState():Promise<gcstack.ClusterState>;
@@ -25,3 +27,7 @@ export function RunSetup():Promise<void>;
 export function SendInput(arg1:string):Promise<void>;
 
 export function SetStackPath(arg1:string):Promise<void>;
+
+export function StartProject(arg1:string):Promise<void>;
+
+export function StopProject(arg1:string):Promise<void>;

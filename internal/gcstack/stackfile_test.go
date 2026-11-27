@@ -117,3 +117,43 @@ func TestParseReturnsErrorWhenFileMissing(t *testing.T) {
 		t.Error("esperava erro para arquivo inexistente")
 	}
 }
+
+func TestReleaseNamesFindsEveryDeployerInvocation(t *testing.T) {
+	// service-matchmaking encadeia duas chamadas ao deployer com && e quebra de
+	// linha. Ler só a primeira diria "rodando" com o worker caído — exatamente a
+	// mentira que declarar os releases existe para evitar.
+	got := parseFixture(t, "matchmaking.stack").ReleaseNames()
+
+	want := []string{"service-matchmaking", "service-matchmaking-worker"}
+	if !slices.Equal(got, want) {
+		t.Errorf("esperava %v, recebeu %v", want, got)
+	}
+}
+
+func TestReleaseNamesNeverReturnsDeployerVerbs(t *testing.T) {
+	// Uma lista por linha, sem &&: o fallback para Down não pode capturar as
+	// palavras do próprio comando como se fossem nomes de release.
+	sf := &StackFile{Commands: Commands{
+		Down: "gc deployer uninstall alfa\ngc deployer uninstall beta",
+	}}
+
+	got := sf.ReleaseNames()
+	for _, forbidden := range []string{"gc", "deployer", "uninstall", "check"} {
+		if slices.Contains(got, forbidden) {
+			t.Errorf("%q não é nome de release: %v", forbidden, got)
+		}
+	}
+	if want := []string{"alfa", "beta"}; !slices.Equal(got, want) {
+		t.Errorf("esperava %v, recebeu %v", want, got)
+	}
+}
+
+func TestReleaseNamesDeduplicates(t *testing.T) {
+	sf := &StackFile{Commands: Commands{
+		Check: "gc deployer check alfa && gc deployer check alfa",
+	}}
+
+	if want := []string{"alfa"}; !slices.Equal(sf.ReleaseNames(), want) {
+		t.Errorf("esperava %v, recebeu %v", want, sf.ReleaseNames())
+	}
+}
