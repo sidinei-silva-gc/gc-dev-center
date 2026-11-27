@@ -1,0 +1,20 @@
+# Build
+/build/bin/
+/frontend/dist/
+/frontend/node_modules/
+/frontend/wailsjs/
+
+# Go
+*.exe
+*.test
+*.out
+
+# Editor / SO
+.DS_Store
+.idea/
+*.swp
+
+# Local
+.env
+.env.local
+/tmp/
