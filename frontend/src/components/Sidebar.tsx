@@ -2,10 +2,11 @@ import type { gcstack } from "../../wailsjs/go/models";
 import { StatusMark } from "./StatusMark";
 import type { Theme } from "../hooks/useTheme";
 
-export type Area = "ambiente" | "cluster" | "projetos";
+export type Area = "ambiente" | "diagnostico" | "cluster" | "projetos";
 
 const areas: { id: Area; label: string; hint: string }[] = [
-  { id: "ambiente", label: "Ambiente", hint: "Instalação e dependências" },
+  { id: "ambiente", label: "Ambiente", hint: "Onde está o GC Stack" },
+  { id: "diagnostico", label: "Diagnóstico", hint: "Ferramentas e dependências" },
   { id: "cluster", label: "Cluster", hint: "Estado do kind e do registry" },
   { id: "projetos", label: "Projetos", hint: "Serviços, plataforma e stacks" },
 ];

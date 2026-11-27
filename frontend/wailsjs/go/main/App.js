@@ -26,8 +26,16 @@ export function RunDoctor() {
   return window['go']['main']['App']['RunDoctor']();
 }
 
+export function RunDoctorCLI() {
+  return window['go']['main']['App']['RunDoctorCLI']();
+}
+
 export function RunGC(arg1) {
   return window['go']['main']['App']['RunGC'](arg1);
+}
+
+export function RunSetup() {
+  return window['go']['main']['App']['RunSetup']();
 }
 
 export function SendInput(arg1) {

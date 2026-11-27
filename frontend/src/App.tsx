@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Sidebar, type Area } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
+import { Setup } from "./screens/Setup";
+import { Doctor } from "./screens/Doctor";
 import { useTheme } from "./hooks/useTheme";
-import { GetClusterState } from "../wailsjs/go/main/App";
-import type { gcstack } from "../wailsjs/go/models";
+import { GetClusterState, GetConfig, RunDoctor } from "../wailsjs/go/main/App";
+import type { config, doctor, gcstack } from "../wailsjs/go/models";
 
 const CLUSTER_REFRESH_MS = 10_000;
 
@@ -11,6 +13,9 @@ export default function App() {
   const { theme, toggle } = useTheme();
   const [area, setArea] = useState<Area>("ambiente");
   const [cluster, setCluster] = useState<gcstack.ClusterState | null>(null);
+  const [cfg, setCfg] = useState<config.Config | null>(null);
+  const [checks, setChecks] = useState<doctor.Check[]>([]);
+  const [busy, setBusy] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(true);
 
   const refreshCluster = useCallback(async () => {
@@ -21,11 +26,44 @@ export default function App() {
     }
   }, []);
 
+  const refreshEnvironment = useCallback(async () => {
+    try {
+      const [nextConfig, nextChecks] = await Promise.all([GetConfig(), RunDoctor()]);
+      setCfg(nextConfig);
+      setChecks(nextChecks);
+    } catch {
+      // Idem: o diagnóstico é a própria descrição de um ambiente quebrado.
+    }
+  }, []);
+
+  /**
+   * Roda uma ação que mexe no ambiente, bloqueando outras enquanto isso.
+   * O backend já serializa; aqui é só para a interface não oferecer um botão
+   * que seria recusado.
+   */
+  const run = useCallback(
+    async (action: () => Promise<unknown>): Promise<Error | null> => {
+      setBusy(true);
+      try {
+        await action();
+        return null;
+      } catch (err) {
+        return err instanceof Error ? err : new Error(String(err));
+      } finally {
+        setBusy(false);
+        void refreshEnvironment();
+        void refreshCluster();
+      }
+    },
+    [refreshEnvironment, refreshCluster],
+  );
+
   useEffect(() => {
+    void refreshEnvironment();
     void refreshCluster();
     const timer = setInterval(() => void refreshCluster(), CLUSTER_REFRESH_MS);
     return () => clearInterval(timer);
-  }, [refreshCluster]);
+  }, [refreshEnvironment, refreshCluster]);
 
   return (
     <div className="flex h-full">
@@ -39,10 +77,19 @@ export default function App() {
 
       <div className="flex min-w-0 flex-1 flex-col">
         <main className="min-h-0 flex-1 overflow-y-auto">
-          <Placeholder area={area} />
+          {area === "ambiente" && <Setup config={cfg} checks={checks} busy={busy} run={run} />}
+          {area === "diagnostico" && (
+            <Doctor checks={checks} busy={busy} onRecheck={() => void refreshEnvironment()} />
+          )}
+          {area === "cluster" && <Placeholder area={area} />}
+          {area === "projetos" && <Placeholder area={area} />}
         </main>
 
-        <TerminalDrawer open={terminalOpen} onToggle={() => setTerminalOpen((v) => !v)} theme={theme} />
+        <TerminalDrawer
+          open={terminalOpen}
+          onToggle={() => setTerminalOpen((v) => !v)}
+          theme={theme}
+        />
       </div>
     </div>
   );

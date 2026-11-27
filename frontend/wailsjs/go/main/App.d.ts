@@ -16,7 +16,11 @@ export function PickStackFolder():Promise<string>;
 
 export function RunDoctor():Promise<Array<doctor.Check>>;
 
+export function RunDoctorCLI():Promise<void>;
+
 export function RunGC(arg1:Array<string>):Promise<void>;
+
+export function RunSetup():Promise<void>;
 
 export function SendInput(arg1:string):Promise<void>;
 

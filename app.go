@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync"
 
 	"github.com/GamersClub/gc-dev-center/internal/config"
@@ -132,6 +133,35 @@ func (a *App) CloneStack(targetDir string) error {
 		return err
 	}
 	return a.SetStackPath(targetDir)
+}
+
+// RunSetup roda o setup.sh do gc-stack no terminal embutido.
+//
+// O script precisa ser *sourced* — ele usa `return`, não `exit` — e pede sudo
+// no meio do caminho. Por isso roda num PTY: o sudo pergunta no terminal e o dev
+// responde ali, sem o app tocar na senha.
+//
+// Ele escreve tanto no .zshrc quanto no .bashrc, então o shell que o executa
+// não muda o resultado.
+func (a *App) RunSetup() error {
+	cfg, _, runner := a.snapshot()
+	if cfg.StackPath == "" {
+		return errors.New("o caminho do gc-stack não está configurado")
+	}
+	return a.stream(runner, "bash", []string{"-lc", "cd " + shellQuote(cfg.StackPath) + " && source ./setup.sh"})
+}
+
+// RunDoctorCLI roda o `gc doctor` e joga a saída crua no terminal.
+//
+// É o segundo nível do diagnóstico: os mínimos de versão vivem no gc-stack e
+// são checados por ele, nunca replicados aqui.
+func (a *App) RunDoctorCLI() error {
+	return a.RunGC([]string{"doctor"})
+}
+
+// shellQuote protege um caminho com espaços ao montar a linha de comando.
+func shellQuote(s string) string {
+	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
 // SendInput encaminha o que o dev digitou para o processo em execução. É assim
