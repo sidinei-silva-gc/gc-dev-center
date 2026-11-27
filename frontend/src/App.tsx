@@ -4,8 +4,9 @@ import { Terminal } from "./components/Terminal";
 import { Setup } from "./screens/Setup";
 import { Doctor } from "./screens/Doctor";
 import { Cluster } from "./screens/Cluster";
+import { Projects } from "./screens/Projects";
 import { useTheme } from "./hooks/useTheme";
-import { GetClusterState, GetConfig, RunDoctor } from "../wailsjs/go/main/App";
+import { GetClusterState, GetConfig, ListProjects, RunDoctor } from "../wailsjs/go/main/App";
 import type { config, doctor, gcstack } from "../wailsjs/go/models";
 
 const CLUSTER_REFRESH_MS = 10_000;
@@ -16,6 +17,8 @@ export default function App() {
   const [cluster, setCluster] = useState<gcstack.ClusterState | null>(null);
   const [cfg, setCfg] = useState<config.Config | null>(null);
   const [checks, setChecks] = useState<doctor.Check[]>([]);
+  const [projects, setProjects] = useState<gcstack.ProjectView[]>([]);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [terminalOpen, setTerminalOpen] = useState(true);
 
@@ -24,6 +27,16 @@ export default function App() {
       setCluster(await GetClusterState());
     } catch {
       // Ler o cluster nunca derruba a tela: a leitura seguinte tenta de novo.
+    }
+  }, []);
+
+  const refreshProjects = useCallback(async () => {
+    try {
+      setProjects(await ListProjects());
+      setProjectsError(null);
+    } catch (err) {
+      setProjects([]);
+      setProjectsError(String(err));
     }
   }, []);
 
@@ -54,17 +67,19 @@ export default function App() {
         setBusy(false);
         void refreshEnvironment();
         void refreshCluster();
+        void refreshProjects();
       }
     },
-    [refreshEnvironment, refreshCluster],
+    [refreshEnvironment, refreshCluster, refreshProjects],
   );
 
   useEffect(() => {
     void refreshEnvironment();
     void refreshCluster();
+    void refreshProjects();
     const timer = setInterval(() => void refreshCluster(), CLUSTER_REFRESH_MS);
     return () => clearInterval(timer);
-  }, [refreshEnvironment, refreshCluster]);
+  }, [refreshEnvironment, refreshCluster, refreshProjects]);
 
   return (
     <div className="flex h-full">
@@ -83,7 +98,9 @@ export default function App() {
             <Doctor checks={checks} busy={busy} onRecheck={() => void refreshEnvironment()} />
           )}
           {area === "cluster" && <Cluster cluster={cluster} busy={busy} run={run} />}
-          {area === "projetos" && <Placeholder area={area} />}
+          {area === "projetos" && (
+            <Projects projects={projects} busy={busy} error={projectsError} run={run} />
+          )}
         </main>
 
         <TerminalDrawer
@@ -133,13 +150,5 @@ function TerminalDrawer({
         <Terminal theme={theme} />
       </div>
     </section>
-  );
-}
-
-function Placeholder({ area }: { area: Area }) {
-  return (
-    <div className="px-8 py-7 text-sm text-muted">
-      A área <span className="text-ink">{area}</span> entra nas próximas tarefas.
-    </div>
   );
 }
