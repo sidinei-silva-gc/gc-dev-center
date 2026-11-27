@@ -3,6 +3,7 @@ import { Sidebar, type Area } from "./components/Sidebar";
 import { Terminal } from "./components/Terminal";
 import { Setup } from "./screens/Setup";
 import { Doctor } from "./screens/Doctor";
+import { Cluster } from "./screens/Cluster";
 import { useTheme } from "./hooks/useTheme";
 import { GetClusterState, GetConfig, RunDoctor } from "../wailsjs/go/main/App";
 import type { config, doctor, gcstack } from "../wailsjs/go/models";
@@ -81,7 +82,7 @@ export default function App() {
           {area === "diagnostico" && (
             <Doctor checks={checks} busy={busy} onRecheck={() => void refreshEnvironment()} />
           )}
-          {area === "cluster" && <Placeholder area={area} />}
+          {area === "cluster" && <Cluster cluster={cluster} busy={busy} run={run} />}
           {area === "projetos" && <Placeholder area={area} />}
         </main>
 
