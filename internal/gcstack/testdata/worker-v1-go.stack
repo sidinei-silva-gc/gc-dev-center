@@ -1,0 +1,18 @@
+dependencies:
+- mysql
+- localstack
+commands:
+  up: .infra/deploy-dev.sh
+  down: >
+    gc deployer uninstall
+    worker-v1-go-create-match worker-v1-go-finish-lobby worker-v1-go-partner-integration
+    worker-v1-go-post-match-unlock worker-v1-go-process-votekick worker-v1-go-stucked-match
+    worker-v1-go-csrep-collector worker-v1-go-external-info-consolidator
+    worker-v1-go-process-match
+  check: >
+    gc deployer check
+    worker-v1-go-create-match worker-v1-go-finish-lobby worker-v1-go-partner-integration
+    worker-v1-go-post-match-unlock worker-v1-go-process-votekick worker-v1-go-stucked-match
+    worker-v1-go-csrep-collector worker-v1-go-external-info-consolidator
+    worker-v1-go-process-match
+localstack: .infra/localstack.sh

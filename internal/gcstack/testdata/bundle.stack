@@ -1,0 +1,8 @@
+dependencies:
+- service-csgo-backend
+- service-csgo-frontend
+- service-csgo-v1-api
+commands:
+  up: "echo ok"
+  down: "echo ok"
+  check: "echo ok"

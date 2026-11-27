@@ -1,0 +1,8 @@
+dependencies:
+- postgres
+- redis
+commands:
+  up: .infra/deploy-dev.sh
+  down: gc deployer uninstall service-account-backend
+  check: gc deployer check service-account-backend
+localstack: .infra/localstack.sh

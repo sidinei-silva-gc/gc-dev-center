@@ -2,7 +2,10 @@ module github.com/GamersClub/gc-dev-center
 
 go 1.26.0
 
-require github.com/wailsapp/wails/v2 v2.17.1
+require (
+	github.com/goccy/go-yaml v1.19.2
+	github.com/wailsapp/wails/v2 v2.17.1
+)
 
 require (
 	git.sr.ht/~jackmordaunt/go-toast/v2 v2.0.3 // indirect

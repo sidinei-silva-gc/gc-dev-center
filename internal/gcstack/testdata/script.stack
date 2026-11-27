@@ -1,0 +1,5 @@
+dependencies: []
+commands:
+    up: .infra/deploy-dev.sh
+    down: .infra/destroy-dev.sh
+    check: .infra/check-dev.sh

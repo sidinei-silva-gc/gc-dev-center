@@ -1,0 +1,13 @@
+dependencies:
+  - mysql
+  - redis
+  - localstack
+commands:
+  up: .infra/deploy-dev.sh
+  down: >
+    gc deployer uninstall
+    service-payment-system-api service-payment-system-cron service-payment-system-worker
+  check: >
+    gc deployer check
+    service-payment-system-api service-payment-system-cron service-payment-system-worker
+localstack: .infra/localstack.sh
