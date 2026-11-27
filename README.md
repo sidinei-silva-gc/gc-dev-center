@@ -4,7 +4,7 @@ Central do desenvolvedor da Gamers Club. Um app desktop que complementa o
 [GC Stack](https://github.com/GamersClub/gc-stack): faz pela interface o que hoje
 exige decorar comandos, e cobre o que a CLI não cobre.
 
-> 🚧 Em desenvolvimento. Veja [Status](#status).
+> 🚧 Em desenvolvimento. A fase 1 já opera cluster e projetos. Veja [Status](#status).
 
 ## Por que existe
 
@@ -55,8 +55,8 @@ Na primeira execução o app pergunta onde está o GC Stack — ou clona para vo
 
 | Fase | Entrega | |
 |---|---|---|
-| 1 | Fundação + GC Stack: setup, cluster, projetos | 🔨 em andamento |
-| 2 | Logs cruzados | ⏳ |
+| 1 | Fundação + GC Stack: setup, cluster, projetos | ✅ pronta |
+| 2 | Logs cruzados | 🔨 próxima |
 | 3 | AWS e Vault | ⏳ |
 | 4 | Pull Requests | ⏳ |
 | 5 | Claude CLI | ⏳ |
