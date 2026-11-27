@@ -1,6 +1,115 @@
 @import "tailwindcss";
 
-html, body, #root {
-    height: 100%;
-    margin: 0;
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@import "@xterm/xterm/css/xterm.css";
+
+/*
+  Cor é dado.
+  O cromo do app é acromático de propósito: cinzas frios para tudo que é
+  estrutura. Um pixel colorido sempre significa um estado do ambiente.
+
+  Parado é cinza, não vermelho: a maioria dos projetos está parada na maior
+  parte do tempo, e isso é normal. Pintar de vermelho seria um mar de alarme
+  falso que ensina o dev a ignorar a cor.
+*/
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  /* Estrutura — claro */
+  --color-canvas: #f4f6f7;
+  --color-surface: #ffffff;
+  --color-raised: #eceff1;
+  --color-line: #d5dade;
+  --color-ink: #16191d;
+  --color-muted: #5d666e;
+  --color-faint: #8b949c;
+
+  /* Estado do ambiente */
+  --color-up: #0e7c66;
+  --color-partial: #a8580b;
+  --color-down: #7c858d;
+  --color-alert: #b3261e;
+
+  --radius-panel: 6px;
+}
+
+:root {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --color-canvas: #101316;
+  --color-surface: #171b1f;
+  --color-raised: #1f242a;
+  --color-line: #2b3238;
+  --color-ink: #e6eaed;
+  --color-muted: #9aa4ac;
+  --color-faint: #6c767e;
+
+  --color-up: #3fb094;
+  --color-partial: #d9893a;
+  --color-down: #7c858d;
+  --color-alert: #e06b62;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+  margin: 0;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  overflow: hidden;
+}
+
+/* Foco visível em tudo que recebe teclado. */
+:focus-visible {
+  outline: 2px solid var(--color-up);
+  outline-offset: 2px;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-up) 28%, transparent);
+}
+
+/* Barras de rolagem discretas, para não competir com o conteúdo. */
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--color-line);
+  border: 3px solid transparent;
+  background-clip: content-box;
+  border-radius: 999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--color-faint);
+  background-clip: content-box;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
